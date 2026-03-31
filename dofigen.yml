@@ -1,0 +1,38 @@
+builders:
+  gradle-build:
+    fromImage: gradle:9.2-jdk21-alpine
+    workdir: /project
+    root:
+      bind:
+        - settings.gradle.kts
+        - gradle.properties
+        - gradle
+        - app/build.gradle.kts
+        - app/src
+      run:
+        - gradle :app:installDist --no-daemon
+        - cp -r app/build/install/app /tmp/dist
+        - cp -r app/build/classes /tmp/classes
+      cache:
+        - /home/gradle/.gradle/caches
+        - /project/.gradle
+
+fromImage: eclipse-temurin:21-jre-alpine
+workdir: /app
+copy:
+  - fromBuilder: gradle-build
+    paths: /tmp/dist/lib/
+    target: lib/
+  - fromBuilder: gradle-build
+    paths: /tmp/classes/java/main/
+    target: build/classes/java/main/
+  - paths: app/src/main/webapp/
+    target: src/main/webapp/
+cmd: ["java", "-cp", "lib/*:build/classes/java/main", "fr.simplon.App"]
+expose: "8080"
+context:
+  - /settings.gradle.kts
+  - /gradle.properties
+  - /gradle/
+  - /app/build.gradle.kts
+  - /app/src/

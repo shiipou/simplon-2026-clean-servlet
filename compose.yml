@@ -1,0 +1,18 @@
+services:
+  app:
+    image: registry.nocturlab.fr/shiipou/simplon2026/clean-servlet:latest
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    develop:
+      watch:
+        - action: sync
+          path: ./app/src/main/webapp
+          target: /app/src/main/webapp
+        - action: rebuild
+          path: ./app/src/main/java
+        - action: rebuild
+          path: ./app/build.gradle.kts

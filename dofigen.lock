@@ -1,0 +1,113 @@
+effective: |
+  context:
+  - /settings.gradle.kts
+  - /gradle.properties
+  - /gradle/
+  - /app/build.gradle.kts
+  - /app/src/
+  builders:
+    gradle-build:
+      fromImage:
+        path: gradle
+        digest: sha256:0db930c40f5808ac66c4db77abafd13f36fcfc38f6ab3bff3faf8046502f4945
+      label:
+        org.opencontainers.image.base.digest: sha256:0db930c40f5808ac66c4db77abafd13f36fcfc38f6ab3bff3faf8046502f4945
+        org.opencontainers.image.base.name: docker.io/gradle:9.2-jdk21-alpine
+      workdir: /project
+      root:
+        run:
+        - gradle :app:installDist --no-daemon
+        - cp -r app/build/install/app /tmp/dist
+        - cp -r app/build/classes /tmp/classes
+        cache:
+        - target: /home/gradle/.gradle/caches
+        - target: /project/.gradle
+        bind:
+        - target: settings.gradle.kts
+          source: settings.gradle.kts
+        - target: gradle.properties
+          source: gradle.properties
+        - target: gradle
+          source: gradle
+        - target: app/build.gradle.kts
+          source: app/build.gradle.kts
+        - target: app/src
+          source: app/src
+  fromImage:
+    path: eclipse-temurin
+    digest: sha256:6ad8ed080d9be96b61438ec3ce99388e294af216ed57356000c06070e85c5d5d
+  label:
+    io.dofigen.version: 2.7.0
+    org.opencontainers.image.base.name: docker.io/eclipse-temurin:21-jre-alpine
+    org.opencontainers.image.base.digest: sha256:6ad8ed080d9be96b61438ec3ce99388e294af216ed57356000c06070e85c5d5d
+  workdir: /app
+  copy:
+  - fromBuilder: gradle-build
+    paths:
+    - /tmp/dist/lib/
+    target: lib/
+  - fromBuilder: gradle-build
+    paths:
+    - /tmp/classes/java/main/
+    target: build/classes/java/main/
+  - paths:
+    - app/src/main/webapp/
+    target: src/main/webapp/
+  cmd:
+  - java
+  - -cp
+  - lib/*:build/classes/java/main
+  - fr.simplon.App
+  expose:
+  - port: 8080
+images:
+  docker.io:
+    library:
+      eclipse-temurin:
+        21-jre-alpine:
+          digest: sha256:6ad8ed080d9be96b61438ec3ce99388e294af216ed57356000c06070e85c5d5d
+      gradle:
+        9.2-jdk21-alpine:
+          digest: sha256:0db930c40f5808ac66c4db77abafd13f36fcfc38f6ab3bff3faf8046502f4945
+resources:
+  dofigen.yml:
+    hash: 2b7db3fe4042ccad463cd2fddd888a760d262b6ce198866b1757fd07e9703d50
+    content: |
+      builders:
+        gradle-build:
+          fromImage: gradle:9.2-jdk21-alpine
+          workdir: /project
+          root:
+            bind:
+              - settings.gradle.kts
+              - gradle.properties
+              - gradle
+              - app/build.gradle.kts
+              - app/src
+            run:
+              - gradle :app:installDist --no-daemon
+              - cp -r app/build/install/app /tmp/dist
+              - cp -r app/build/classes /tmp/classes
+            cache:
+              - /home/gradle/.gradle/caches
+              - /project/.gradle
+
+      fromImage: eclipse-temurin:21-jre-alpine
+      workdir: /app
+      copy:
+        - fromBuilder: gradle-build
+          paths: /tmp/dist/lib/
+          target: lib/
+        - fromBuilder: gradle-build
+          paths: /tmp/classes/java/main/
+          target: build/classes/java/main/
+        - paths: app/src/main/webapp/
+          target: src/main/webapp/
+      cmd: ["java", "-cp", "lib/*:build/classes/java/main", "fr.simplon.App"]
+      expose: "8080"
+      context:
+        - /settings.gradle.kts
+        - /gradle.properties
+        - /gradle/
+        - /app/build.gradle.kts
+        - /app/src/
